@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Throwaway PostgreSQL just for this run, so migrations + health checks are exercised for real.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: loginpanel_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Start app
+        env:
+          ASPNETCORE_ENVIRONMENT: Production
+          ASPNETCORE_URLS: http://localhost:5000
+          ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=loginpanel_ci;Username=postgres;Password=postgres
+          SeedAdmin__Password: ci-only-password-123
+        run: |
+          nohup dotnet run --configuration Release --no-build --no-launch-profile > app.log 2>&1 &
+          echo "Waiting for app to start..."
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:5000/health/live > /dev/null; then
+              echo "App is up after ${i}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "App did not start within 60s"; exit 1
+
+      - name: Health checks
+        run: |
+          set -e
+          echo "--- /health/live";  curl -sf http://localhost:5000/health/live;  echo
+          echo "--- /health/ready"; curl -sf http://localhost:5000/health/ready; echo
+          echo "--- /health";       curl -sf http://localhost:5000/health | tee health.json; echo
+          grep -q '"status":"Healthy"' health.json
+
+      - name: Login page loads
+        run: curl -sf -o /dev/null -w "HTTP %{http_code}\n" http://localhost:5000/Account/Login
+
+      - name: App log
+        if: always()
+        run: cat app.log || true
