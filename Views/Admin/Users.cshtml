@@ -1,0 +1,51 @@
+@model List<UserListItemViewModel>
+@{
+    ViewData["Title"] = "Manage Users";
+}
+<div class="row g-4">
+    <div class="col-md-3"><partial name="_PanelNav" /></div>
+    <div class="col-md-9">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h4 class="mb-3">Users <span class="badge bg-secondary">@Model.Count</span></h4>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                                <th>Joined</th>
+                                <th>Last login</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var u in Model)
+                            {
+                                <tr>
+                                    <td>@u.FullName</td>
+                                    <td>@u.Email</td>
+                                    <td>
+                                        @if (u.IsAdmin) { <span class="badge bg-danger">Admin</span> }
+                                        else { <span class="badge bg-primary">User</span> }
+                                    </td>
+                                    <td>@u.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                    <td>@(u.LastLoginAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "—")</td>
+                                    <td class="text-end text-nowrap">
+                                        <form asp-action="ToggleAdmin" asp-route-id="@u.Id" method="post" class="d-inline">
+                                            <button class="btn btn-sm btn-outline-secondary">@(u.IsAdmin ? "Remove admin" : "Make admin")</button>
+                                        </form>
+                                        <form asp-action="Delete" asp-route-id="@u.Id" method="post" class="d-inline">
+                                            <button class="btn btn-sm btn-outline-danger">Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

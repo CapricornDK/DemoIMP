@@ -1,0 +1,14 @@
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    string Active(string c, string a) => controller == c && action == a ? "active" : "";
+}
+<div class="list-group shadow-sm">
+    <a class="list-group-item list-group-item-action @Active("Panel", "Index")" asp-controller="Panel" asp-action="Index">Dashboard</a>
+    <a class="list-group-item list-group-item-action @Active("Panel", "Profile")" asp-controller="Panel" asp-action="Profile">My Profile</a>
+    <a class="list-group-item list-group-item-action @Active("Panel", "ChangePassword")" asp-controller="Panel" asp-action="ChangePassword">Change Password</a>
+    @if (User.IsInRole("Admin"))
+    {
+        <a class="list-group-item list-group-item-action @Active("Admin", "Users")" asp-controller="Admin" asp-action="Users">Manage Users</a>
+    }
+</div>
